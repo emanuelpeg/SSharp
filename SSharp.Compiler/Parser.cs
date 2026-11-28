@@ -537,7 +537,19 @@ public class Parser
 
     private Expr ParseMemberAccessExpr(Expr receiver, Token dotToken)
     {
-        Token memberToken = Consume(TokenType.Identifier, "Expected member name after '.'.");
+        // If the token after '.' is not an identifier, or if it is an identifier but followed by another operator
+        // or not part of a tuple index (_1.._8), check if it's function composition.
+        // In SSharp, method calls on objects are prohibited. The only member access is tuple indices (_1.._8) or record fields.
+        // However, in Haskell-style function composition: `f . g` or `f . g . h`, both LHS and RHS are function expressions.
+        // If the next token is LParen (e.g. `f . (x => x + 1)`), it's definitely composition!
+        if (Check(TokenType.LParen))
+        {
+            Expr rightExpr = ParseExpression(Precedence.Call);
+            return new CallExpr(new IdentifierExpr("compose", dotToken.Line, dotToken.Column),
+                new List<Expr> { receiver, rightExpr }, new List<TypeNode>(), dotToken.Line, dotToken.Column);
+        }
+
+        Token memberToken = Consume(TokenType.Identifier, "Expected member name or function expression after '.'.");
         string member = memberToken.Lexeme;
 
         // Check for generic type args: obj.method[T](args)
@@ -566,8 +578,17 @@ public class Parser
             return new MemberAccessExpr(receiver, member, typeArgs, callArgs, dotToken.Line, dotToken.Column);
         }
 
-        // Property access (no parentheses) — treated as zero-arg method call
-        return new MemberAccessExpr(receiver, member, typeArgs, null, dotToken.Line, dotToken.Column);
+        // If member is a tuple element index (_1, _2, etc.), return MemberAccessExpr
+        if (member.Length == 2 && member[0] == '_' && member[1] >= '1' && member[1] <= '8')
+        {
+            return new MemberAccessExpr(receiver, member, typeArgs, null, dotToken.Line, dotToken.Column);
+        }
+
+        // Check if dot is followed by another infix operator or EOF, or if it's another dot or pipe
+        // In functional SSharp, obj.field is only allowed on record/class types. But identifiers can also be functions!
+        // We can parse it as a BinaryExpr with TokenType.Dot so TypeChecker can resolve whether receiver is a record/tuple or a function!
+        // Or we can return a BinaryExpr(receiver, dotToken, new IdentifierExpr(member, memberToken.Line, memberToken.Column)).
+        return new BinaryExpr(receiver, dotToken, new IdentifierExpr(member, memberToken.Line, memberToken.Column));
     }
 
     private Expr ParseMatchExpr(Expr expression, Token matchToken)

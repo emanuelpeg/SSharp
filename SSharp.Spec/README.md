@@ -138,6 +138,13 @@ Assert.Equal(csResult.Output, ssResult.Output);
 | `050_tuple_literals_and_matching` | Native heterogeneous N-ary tuples with literal syntax and pattern matching deconstruction. | Tuples `(a, b, c)`, types `(A, B, C)`, positional access `t._1`, `case (x, y) => ...`. |
 | `051_match_guards_and_as_patterns` | Expressive pattern guards and As-pattern alias binding without nesting. | Pattern guards `case x if cond => ...` and As-patterns `case alias @ (h :: t) => ...`. |
 | `052_for_comprehensions` | Monadic for-comprehensions with generators and guards desugared to pure free functions. | Syntactic sugar: `for { x <- xs; y <- ys; if cond } yield ...` into `flatMap`, `map`, and `filter`. |
+| `053_head_and_tail_pure_functions` | Safe and pure functional list operations (`head`, `tail`, `headOption`, `tailOption`, `uncons`). | Free functions without instance method calls. |
+| `054_set_and_map_free_functions` | Pure free function operations on immutable `Set` and `Map` collections. | Free functions: `size`, `isEmpty`, `contains`, `insert`, `delete`, `union`, `intersect`, `diff`, `keys`, `values`, `get`. |
+| `055_option_free_functions` | Pure functional inspection and transformation of `Option[T]`. | Free functions: `isSome`, `isNone`, `isDefined`, `isEmpty`, `getOrElse`, `map`, `filter`, `flatten`. |
+| `056_type_aliases` | Syntactic type synonyms with transparent type erasure for higher-order signatures. | `type Predicate[A] = A => Boolean`, `type Point = (Double, Double)`. |
+| `057_either_monad_free_functions` | Pure error-handling monad with `Left`, `Right`, and functional combinators. | `Either[L, R]`, `isLeft`, `isRight`, `getOrElse`, `mapEither`, `mapLeft`, pattern matching. |
+| `058_native_adts` | Native algebraic sum types without OO inheritance and automatic field selectors. | `data Shape = Circle(...) \| Rectangle(...) \| Dot`, `radius(shape)`. |
+| `059_function_composition` | Mathematical function composition via dot operator (`.`) and `compose` combinator. | Haskell-style `f . g`, `compose(f, g)`, chained composition with `\|>`. |
 
 ---
 

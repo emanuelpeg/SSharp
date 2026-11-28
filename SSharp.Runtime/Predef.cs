@@ -428,6 +428,9 @@ public static class Predef
     /// <summary>Constant function (Haskell: const).</summary>
     public static A constVal<A, B>(A a, B b) => a;
 
+    /// <summary>Function composition combinator (Haskell: (.)).</summary>
+    public static Func<A, C> compose<A, B, C>(Func<B, C> f, Func<A, B> g) => (x) => f(g(x));
+
     // -- Cons factory ---------------------------------------------------------
 
     /// <summary>Creates a Cons cell for list.</summary>

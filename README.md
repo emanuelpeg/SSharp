@@ -14,7 +14,7 @@
 <p align="center">
   <a href="https://github.com/emanuelpeg/SSharp/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License: MIT"></a>
   <a href="https://dotnet.microsoft.com/download"><img src="https://img.shields.io/badge/.NET-10.0-purple.svg" alt=".NET 10.0"></a>
-  <a href="SSharp.Spec/"><img src="https://img.shields.io/badge/Spec_Tests-58%20passing-brightgreen.svg" alt="Spec Tests"></a>
+  <a href="SSharp.Spec/"><img src="https://img.shields.io/badge/Spec_Tests-59%20passing-brightgreen.svg" alt="Spec Tests"></a>
 </p>
 
 ---
@@ -29,6 +29,7 @@
 - **Native Algebraic Data Types (`data`)** — concise sum types without OO inheritance (`data Shape = Circle(radius: Double) | Rectangle(width: Double, height: Double) | Dot`) plus automatic pure field selector functions (`radius(shape)`)
 - **Type Aliases (`type`)** — transparent type synonyms for higher-order functions, tuples, and types with parameterization (`type Predicate[A] = A => Boolean`, `type Point = (Double, Double)`)
 - **First-class functions** and lambdas (including support for **multiple parameter lists** and **partial application / currying**)
+- **Function Composition (`.` operator & `compose`)** — Haskell-style point-free mathematical function composition `(f . g)(x) = f(g(x))` and `compose(f, g)` combinator
 - **Pipe operator (`|>`)** — forward data flow and composition without nested function calls or OO method chains
 - **N-ary Tuples (`(a, b, ...)`)** — native literal syntax for heterogeneous tuples (`Tuple2` to `Tuple8`), type annotations `(T1, T2, ...)`, positional access (`t._1`, `t._2`), and pattern matching deconstruction
 - **For-Comprehensions** — syntactic sugar for monadic pipelines (`for { x <- xs; y <- ys; if cond } yield expr`), desugared directly into pure calls to Prelude free functions (`flatMap`, `map`, `filter`)
@@ -55,7 +56,7 @@ SSharp/
 ├── SSharp.Api/          # REST (POST /api/eval) & gRPC Evaluation API
 ├── SSharp.Repl/         # Stateful REPL session engine
 ├── SSharp.CLI/          # Command-line compiler driver
-├── SSharp.Spec/         # Language specification test suite (58 verified FP cases)
+├── SSharp.Spec/         # Language specification test suite (59 verified FP cases)
 ├── SSharp.Tests/        # Unit tests for compiler, transpiler & API
 ├── Sample/              # Sample programs (hello.ss, pipe.ss, tuples.ss, guards.ss, for_comprehension.ss, collections.ss, etc.)
 └── vscode-ssharp/       # VS Code extension for syntax highlighting (.ss, .ssharp)

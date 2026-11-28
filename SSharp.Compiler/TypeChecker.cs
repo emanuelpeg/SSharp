@@ -274,6 +274,11 @@ public class TypeChecker
         _env.Define("snd", new FunctionType(new List<SSharpType> { tuple2AB }, typeB));
         _env.Define("id", new FunctionType(new List<SSharpType> { typeA }, typeA));
         _env.Define("constVal", new FunctionType(new List<SSharpType> { typeA, typeB }, typeA));
+
+        var funcBC = new FunctionType(new List<SSharpType> { typeB }, listC);
+        var funcAB = new FunctionType(new List<SSharpType> { typeA }, typeB);
+        var funcAC = new FunctionType(new List<SSharpType> { typeA }, listC);
+        _env.Define("compose", new FunctionType(new List<SSharpType> { funcBC, funcAB }, funcAC));
     }
 
     private void Error(int line, int col, string message)
@@ -562,7 +567,7 @@ public class TypeChecker
 
             case BinaryExpr bin:
                 SSharpType lhsType = CheckExpr(bin.Lhs);
-                SSharpType rhsType = CheckExpr(bin.Rhs);
+                SSharpType rhsType = bin.Op.Type == TokenType.Dot ? SSharpType.Any : CheckExpr(bin.Rhs);
 
                 // Arithmetic operators
                 if (bin.Op.Type is TokenType.Plus or TokenType.Minus or TokenType.Asterisk or TokenType.Slash or TokenType.Percent)
@@ -637,6 +642,72 @@ public class TypeChecker
                     }
                     Error(bin.Op.Line, bin.Op.Column, $"Operator '::' expects a List on the right-hand side, but got {rhsType}.");
                     return new GenericType("List", new List<SSharpType> { lhsType });
+                }
+
+                // Dot operator (.) - function composition or field access
+                if (bin.Op.Type == TokenType.Dot)
+                {
+                    // If RHS is an identifier, check first if LHS is a class/record/tuple that contains this member
+                    if (bin.Rhs is IdentifierExpr memberId)
+                    {
+                        string member = memberId.Name;
+                        if (lhsType is PrimitiveType pt && _classes.TryGetValue(pt.Name, out var receiverClass))
+                        {
+                            var field = receiverClass.ConstructorParams.FirstOrDefault(p => p.Name == member);
+                            if (field != null) return ResolveType(field.Type);
+                        }
+                        else if (lhsType is GenericType gt && _classes.TryGetValue(gt.Name, out var receiverGenericClass))
+                        {
+                            var field = receiverGenericClass.ConstructorParams.FirstOrDefault(p => p.Name == member);
+                            if (field != null)
+                            {
+                                var fieldType = ResolveType(field.Type);
+                                var typeMap = new Dictionary<string, SSharpType>();
+                                for (int i = 0; i < Math.Min(receiverGenericClass.TypeParams.Count, gt.TypeArgs.Count); i++)
+                                {
+                                    typeMap[receiverGenericClass.TypeParams[i].Name] = gt.TypeArgs[i];
+                                }
+                                return InstantiateType(fieldType, typeMap);
+                            }
+                        }
+                        else if (lhsType is GenericType gtTuple && gtTuple.Name.StartsWith("Tuple") &&
+                                 member.StartsWith("_") && int.TryParse(member.Substring(1), out int tupleIdx))
+                        {
+                            if (tupleIdx >= 1 && tupleIdx <= gtTuple.TypeArgs.Count)
+                            {
+                                return gtTuple.TypeArgs[tupleIdx - 1];
+                            }
+                        }
+                    }
+
+                    // Otherwise, it must be function composition: f . g
+                    rhsType = CheckExpr(bin.Rhs);
+                    if (lhsType is FunctionType fFt && rhsType is FunctionType gFt)
+                    {
+                        if (gFt.ParamTypes.Count == 0 || fFt.ParamTypes.Count == 0)
+                        {
+                            Error(bin.Op.Line, bin.Op.Column, "Cannot compose parameterless functions.");
+                            return SSharpType.Any;
+                        }
+                        // f(g(x)): g's return type must match f's input parameter type
+                        if (!IsSubtype(gFt.ReturnType, fFt.ParamTypes[0]))
+                        {
+                            Error(bin.Op.Line, bin.Op.Column,
+                                $"Function composition type mismatch: cannot pass result of type {gFt.ReturnType} into parameter of type {fFt.ParamTypes[0]}.");
+                        }
+                        return new FunctionType(gFt.ParamTypes, fFt.ReturnType);
+                    }
+
+                    if (bin.Rhs is IdentifierExpr memberNotFoundId)
+                    {
+                        Error(bin.Op.Line, bin.Op.Column,
+                            $"Member '{memberNotFoundId.Name}' not found on type '{lhsType}'. SSharp does not have instance methods; use free functions instead.");
+                        return SSharpType.Any;
+                    }
+
+                    Error(bin.Op.Line, bin.Op.Column,
+                        $"Operator '.' cannot be applied to types {lhsType} and {rhsType}.");
+                    return SSharpType.Any;
                 }
 
                 Error(bin.Op.Line, bin.Op.Column, $"Unknown binary operator '{bin.Op.Lexeme}'.");
@@ -1097,6 +1168,28 @@ public class TypeChecker
                             return a;
                         }
                         return SSharpType.Any;
+                    }
+                    if (fnName == "compose")
+                    {
+                        if (call.Arguments.Count >= 2)
+                        {
+                            SSharpType fType = CheckExpr(call.Arguments[0]);
+                            SSharpType gType = CheckExpr(call.Arguments[1]);
+                            if (fType is FunctionType fFt && gType is FunctionType gFt)
+                            {
+                                if (fFt.ParamTypes.Count == 0 || gFt.ParamTypes.Count == 0)
+                                {
+                                    Error(call.Line, call.Column, "Cannot compose parameterless functions.");
+                                    return SSharpType.Any;
+                                }
+                                if (!IsSubtype(gFt.ReturnType, fFt.ParamTypes[0]))
+                                {
+                                    Error(call.Line, call.Column,
+                                        $"Function composition type mismatch: cannot pass result of type {gFt.ReturnType} into parameter of type {fFt.ParamTypes[0]}.");
+                                }
+                                return new FunctionType(gFt.ParamTypes, fFt.ReturnType);
+                            }
+                        }
                     }
                     if (fnName is "map" or "filter" or "flatMap")
                     {

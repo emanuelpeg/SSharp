@@ -248,6 +248,7 @@ Tras una inspección profunda de todo el código fuente, compilador, runtime, pr
   - [x] `fst<A, B>(SSharpTuple2<A, B> t): A` y `snd<A, B>(SSharpTuple2<A, B> t): B`
   - [x] `id<T>(T x): T`
   - [x] `constVal<A, B>(A a, B b): A`
+  - [x] `compose<A, B, C>(Func<B, C> f, Func<A, B> g): Func<A, C>` y operador de composición `.` estilo Haskell (`(f . g)(x)`).
 - [x] **Limpieza de Métodos Imperativos**:
   - [x] Eliminar `Foreach` en `List.cs`, `Set.cs` y `Map.cs`.
 
@@ -314,3 +315,5 @@ Tras una inspección profunda de todo el código fuente, compilador, runtime, pr
 - [x] `056_type_aliases`: Aliases simples (`type Name = String`), paramétricos (`type Predicate[A] = A => Boolean`, `type Transform[A, B] = A => B`) y de tupla (`type Point = (Double, Double)`). Expansión transparente en TypeChecker y CodeGenerator.
 - [x] `057_either_monad_free_functions`: Validación de `Either` con funciones puras `Left`, `Right`, `isLeft`, `isRight`, `getOrElse`, `mapEither`, `mapLeft`, y deconstrucción con pattern matching.
 - [x] `058_native_adts`: Sintaxis nativa de tipos de datos algebraicos (`data Shape = Circle(...) | Rectangle(...) | Dot`), deconstrucción en pattern matching y funciones selectoras puras generadas (`radius`, `width`, `height`).
+- [x] `059_function_composition`: Composición matemática de funciones con combinador `compose(f, g)` y operador infijo Haskell `.` (`f . g`), encadenamiento multinivel y compatibilidad con operador `|>`.
+

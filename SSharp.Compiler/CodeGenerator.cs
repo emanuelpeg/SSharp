@@ -58,6 +58,7 @@ public class CodeGenerator
     /// Used by MapTypeNode to expand aliases transparently (type erasure).
     /// </summary>
     private readonly Dictionary<string, TypeAliasDecl> _typeAliases = new();
+    private readonly Dictionary<string, FunDecl> _topLevelFuns = new();
 
     /// <summary>
     /// Expands a TypeNode through any registered type aliases, returning the canonical TypeNode.
@@ -117,6 +118,10 @@ public class CodeGenerator
                         _caseObjects.Add(ctorCls.Name);
                     }
                 }
+            }
+            else if (decl is FunDecl fun)
+            {
+                _topLevelFuns[fun.Name] = fun;
             }
         }
 
@@ -665,12 +670,34 @@ public class CodeGenerator
                 // 'null' is a C# keyword and must not be escaped
                 if (id.Name == "null")
                     return "null";
+
+                if (_topLevelFuns.TryGetValue(id.Name, out var topFun))
+                {
+                    string retType = topFun.ReturnType != null ? MapTypeNode(topFun.ReturnType) : "object";
+                    string delegateType = topFun.Params.Count == 0
+                        ? $"System.Func<{retType}>"
+                        : $"System.Func<{string.Join(", ", topFun.Params.Select(p => MapTypeNode(p.Type)))}, {retType}>";
+                    return $"new {delegateType}({EscapeIdentifier(id.Name)})";
+                }
+
                 return EscapeIdentifier(id.Name);
 
             case BinaryExpr bin:
                 if (bin.Op.Type == TokenType.ColonColon)
                 {
                     return $"({GenerateExpr(bin.Rhs)}).Prepended({GenerateExpr(bin.Lhs)})";
+                }
+                if (bin.Op.Type == TokenType.Dot)
+                {
+                    if (_resolvedTypes.TryGetValue(bin, out var binType) && binType is FunctionType)
+                    {
+                        return $"compose({GenerateExpr(bin.Lhs)}, {GenerateExpr(bin.Rhs)})";
+                    }
+                    if (bin.Rhs is IdentifierExpr memberId)
+                    {
+                        return $"{GenerateExpr(bin.Lhs)}.{memberId.Name}";
+                    }
+                    return $"compose({GenerateExpr(bin.Lhs)}, {GenerateExpr(bin.Rhs)})";
                 }
                 return $"({GenerateExpr(bin.Lhs)} {bin.Op.Lexeme} {GenerateExpr(bin.Rhs)})";
 
@@ -688,7 +715,15 @@ public class CodeGenerator
 
             case CallExpr call:
                 {
-                    string calleeStr = GenerateExpr(call.Callee);
+                    string calleeStr;
+                    if (call.Callee is IdentifierExpr topFunId && _topLevelFuns.ContainsKey(topFunId.Name))
+                    {
+                        calleeStr = EscapeIdentifier(topFunId.Name);
+                    }
+                    else
+                    {
+                        calleeStr = GenerateExpr(call.Callee);
+                    }
 
                     // Handle SetFactory: Set(1, 2, 3) => Set<T>(1, 2, 3)
                     if (call.Callee is IdentifierExpr setId && setId.Name == "Set")
